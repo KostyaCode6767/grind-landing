@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ГРИНД — первая подработка для подростков</title>
+<meta name="description" content="Платформа подработки для подростков 14–18 лет. Твори. Зарабатывай. Катайся.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Rubik:wght@400;500;600;700&family=Neucha&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        paper:    '#F1E8D6',
+        sand:     '#E7DABE',
+        concrete: '#D7C9AC',
+        denim:    '#274C77',
+        denimdeep:'#1C3553',
+        ink:      '#23201A',
+        sun:      '#F4C32B',
+        neon:     '#A6D426',
+        tang:     '#E4601C',
+      },
+      fontFamily: {
+        display: ['Unbounded', 'sans-serif'],
+        body:    ['Rubik', 'sans-serif'],
+        hand:    ['Neucha', 'cursive'],
+        monoone: ['"Rubik Mono One"', 'monospace'],
+      },
+    }
+  }
+}
+</script>
+
+<style>
+  /* ---------- БАЗА ---------- */
+  html { scroll-behavior: smooth; }
+  body { background: #F1E8D6; color: #23201A; overflow-x: hidden; }
+  ::selection { background: #F4C32B; color: #23201A; }
+
+  /* ---------- ТЕКСТУРА БУМАГИ (зерно поверх всего) ---------- */
+  .grain {
+    position: fixed; inset: 0; z-index: 90; pointer-events: none;
+    opacity: .16; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* грубая штриховка-полутон для отдельных зон */
+  .halftone {
+    background-image: radial-gradient(rgba(35,32,26,.28) 1.1px, transparent 1.2px);
+    background-size: 12px 12px;
+  }
+  .halftone-light {
+    background-image: radial-gradient(rgba(241,232,214,.35) 1.1px, transparent 1.2px);
+    background-size: 13px 13px;
+  }
+
+  /* ---------- СТИКЕРЫ / НАКЛЕЙКИ ---------- */
+  .sticker {
+    border: 3px solid #23201A;
+    box-shadow: 5px 5px 0 #23201A;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .btn-sticker {
+    border: 3px solid #23201A;
+    box-shadow: 5px 5px 0 #23201A;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-sticker:hover  { transform: translate(-2px,-2px) rotate(-1deg); box-shadow: 8px 8px 0 #23201A; }
+  .btn-sticker:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 #23201A; }
+
+  .card-sticker {
+    background: #F1E8D6;
+    border: 3px solid #23201A;
+    box-shadow: 7px 7px 0 #23201A;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .card-sticker:hover { transform: rotate(0deg) translateY(-6px) !important; box-shadow: 10px 12px 0 #23201A; }
+
+  /* кусок скотча */
+  .tape {
+    position: absolute; width: 96px; height: 28px;
+    background: rgba(244,195,43,.85);
+    border-left: 2px dashed rgba(35,32,26,.35);
+    border-right: 2px dashed rgba(35,32,26,.35);
+    box-shadow: 0 2px 3px rgba(35,32,26,.18);
+  }
+  .tape--green { background: rgba(166,212,38,.8); }
+
+  /* маркерная подсветка слова */
+  .marker {
+    position: relative; display: inline-block; padding: 0 .18em; z-index: 1; white-space: nowrap;
+  }
+  .marker::before {
+    content: ''; position: absolute; z-index: -1;
+    left: -1%; right: -3%; top: 12%; bottom: 6%;
+    background: #F4C32B; transform: rotate(-1.2deg) skewX(-4deg);
+    border: 2px solid #23201A;
+  }
+  .marker--green::before { background: #A6D426; }
+  .marker--tang::before  { background: #E4601C; }
+
+  /* ---------- БЕГУЩАЯ СТРОКА ---------- */
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .marquee-track { display: flex; width: max-content; animation: marquee 26s linear infinite; }
+
+  /* иллюстрация hero */
+  .hero-crop { position: relative; overflow: hidden; }
+  .hero-crop img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  /* покачивание дудлов */
+  @keyframes floaty { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-10px) rotate(var(--r,0deg)); } }
+  .floaty { animation: floaty 4.5s ease-in-out infinite; }
+
+  /* рваный край секции — задаётся svg-заливкой через класс ниже */
+  .torn { display: block; width: 100%; height: 42px; }
+</style>
+</head>
+
+<body class="font-body antialiased">
+
+<!-- ЗЕРНО ПОВЕРХ ВСЕГО САЙТА -->
+<div class="grain"></div>
+
+<!-- ================= HEADER ================= -->
+<header class="relative z-40 border-b-[3px] border-ink bg-paper">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+
+    <!-- Логотип-граффити -->
+    <a href="#" class="flex items-center gap-2 -rotate-2 select-none">
+      <span class="font-display font-black text-2xl sm:text-3xl tracking-tight bg-denim text-paper px-3 py-1 border-[3px] border-ink shadow-[4px_4px_0_#23201A]">ГРИНД</span>
+      <svg viewBox="0 0 40 40" class="w-7 h-7 text-tang" fill="currentColor"><path d="M20 2 L24.5 14.5 L38 15 L27 23 L30.5 36 L20 28.5 L9.5 36 L13 23 L2 15 L15.5 14.5 Z"/></svg>
+    </a>
+
+    <!-- Меню (desktop) -->
+    <nav class="hidden md:flex items-center gap-7 font-monoone text-[13px] uppercase tracking-wide">
+      <a href="#how" class="hover:text-tang transition-colors">Как это работает</a>
+      <a href="#jobs" class="hover:text-tang transition-colors">Заказы</a>
+      <a href="#safety" class="hover:text-tang transition-colors">Безопасность</a>
+      <a href="#cta" class="hover:text-tang transition-colors">Работодателям</a>
+    </nav>
+
+    <div class="flex items-center gap-3">
+      <a href="#cta" class="btn-sticker hidden sm:inline-block bg-sun font-display font-bold text-sm px-5 py-2.5 rotate-1">Начать</a>
+      <!-- Бургер -->
+      <button id="menuBtn" class="md:hidden btn-sticker bg-paper p-2.5" aria-label="Меню">
+        <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="#23201A" stroke-width="3" stroke-linecap="round"><path d="M3 7 h18 M4 12 h16 M3 17 h18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Меню (mobile) -->
+  <div id="mobileMenu" class="hidden md:hidden border-t-[3px] border-ink bg-sand px-6 py-5">
+    <nav class="flex flex-col gap-4 font-monoone text-sm uppercase">
+      <a href="#how" class="menu-link">Как это работает</a>
+      <a href="#jobs" class="menu-link">Заказы</a>
+      <a href="#safety" class="menu-link">Безопасность</a>
+      <a href="#cta" class="menu-link">Работодателям</a>
+      <a href="#cta" class="btn-sticker bg-sun font-display font-bold text-sm px-5 py-3 text-center rotate-1 mt-2 menu-link">Начать</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<section class="relative overflow-hidden bg-paper">
+  <!-- плоские пятна-бетон -->
+  <div class="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-concrete"></div>
+  <div class="absolute top-1/2 -right-32 w-[28rem] h-[28rem] rounded-full bg-sand"></div>
+  <div class="absolute bottom-10 left-1/3 w-64 h-64 rounded-full halftone opacity-60"></div>
+
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-16 lg:pt-20 lg:pb-24 grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
+
+    <!-- ЛЕВАЯ КОЛОНКА -->
+    <div class="relative z-10">
+      <span class="inline-block sticker bg-neon font-monoone text-[11px] sm:text-xs uppercase px-3 py-1.5 -rotate-2">
+        платформа подработки 14–18
+      </span>
+
+      <h1 class="font-display font-black leading-[1.06] mt-6 text-[clamp(1.6rem,7.4vw,2.4rem)] sm:text-5xl lg:text-[3.15rem] xl:text-[3.5rem] uppercase">
+        Твори.<br>
+        <span class="marker">Зарабатывай.</span><br>
+        Катайся.
+      </h1>
+
+      <p class="mt-6 max-w-md text-base sm:text-lg font-medium leading-relaxed">
+        ГРИНД — место, где подростки находят первые заказы: от стикерпаков
+        до помощи на скейт-событиях. Без опыта, без бюрократии — с деньгами на карту.
+      </p>
+
+      <div class="mt-8 flex flex-wrap items-center gap-4">
+        <a href="#jobs" class="btn-sticker bg-sun font-display font-bold text-sm sm:text-base px-7 py-4 -rotate-1 uppercase">Найти подработку</a>
+        <a href="#cta" class="btn-sticker bg-paper font-display font-bold text-sm sm:text-base px-7 py-4 rotate-1 uppercase">Я работодатель</a>
+      </div>
+
+      <!-- рукописная пометка -->
+      <div class="mt-6 flex items-center gap-2 -rotate-2">
+        <svg viewBox="0 0 120 60" class="w-14 h-8"><path d="M112 8 C 80 44, 40 46, 12 34 M 26 22 L 10 33 L 28 44" fill="none" stroke="#23201A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="font-hand text-xl sm:text-2xl text-denim">без опыта — не страшно!</span>
+      </div>
+
+      <!-- мини-статы -->
+      <div class="mt-10 flex flex-wrap gap-x-8 gap-y-4">
+        <div><p class="font-display font-black text-2xl sm:text-3xl">1 200+</p><p class="font-monoone text-[11px] uppercase mt-1">подростков в деле</p></div>
+        <div><p class="font-display font-black text-2xl sm:text-3xl">350</p><p class="font-monoone text-[11px] uppercase mt-1">работодателей</p></div>
+        <div><p class="font-display font-black text-2xl sm:text-3xl">1 день</p><p class="font-monoone text-[11px] uppercase mt-1">до первых денег</p></div>
+      </div>
+    </div>
+
+    <!-- ПРАВАЯ КОЛОНКА — коллаж с референсом -->
+    <div class="relative z-10 mx-auto w-full max-w-xl">
+      <!-- задний дудл-круг -->
+      <div class="absolute -top-8 -right-6 w-40 h-40 rounded-full bg-tang border-[3px] border-ink hidden sm:block"></div>
+
+      <!-- фото-стикер -->
+      <figure class="relative sticker bg-paper p-3 pb-12 rotate-2">
+        <span class="tape -top-3 left-8 -rotate-6"></span>
+        <span class="tape tape--green -bottom-3 right-10 rotate-3"></span>
+
+        <div class="hero-crop border-[3px] border-ink aspect-[4/3]">
+          <img src="hero-skaters.svg" alt="Подростки на скейтбордах в скейтпарке — плоская editorial иллюстрация">
+        </div>
+
+        <figcaption class="absolute bottom-2.5 left-4 font-hand text-xl sm:text-2xl">первый заказ — как первый дроп</figcaption>
+        <svg viewBox="0 0 40 40" class="absolute bottom-3 right-4 w-8 h-8 text-tang" fill="currentColor"><path d="M20 2 L24.5 14.5 L38 15 L27 23 L30.5 36 L20 28.5 L9.5 36 L13 23 L2 15 L15.5 14.5 Z"/></svg>
+      </figure>
+
+      <!-- дудлы вокруг -->
+      <svg viewBox="0 0 60 100" class="floaty absolute -left-3 sm:-left-8 top-1/3 w-10 sm:w-14" style="--r:-8deg"><path d="M35 5 L10 55 L28 55 L20 95 L50 40 L30 40 Z" fill="#F4C32B" stroke="#23201A" stroke-width="3" stroke-linejoin="round"/></svg>
+
+      <svg viewBox="0 0 100 100" class="floaty absolute -bottom-8 -left-2 sm:-left-8 w-16 sm:w-20" style="--r:6deg"><path d="M50 50 c10 -2 14 8 8 15 c-8 9 -24 4 -26 -8 c-3 -16 12 -28 28 -25 c20 4 28 24 20 42" fill="none" stroke="#E4601C" stroke-width="5" stroke-linecap="round"/></svg>
+
+      <!-- мини-скейт -->
+      <svg viewBox="0 0 200 90" class="floaty absolute -top-10 left-6 w-28 sm:w-36" style="--r:-6deg">
+        <path d="M12 22 Q100 58 188 22" fill="none" stroke="#23201A" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="62" cy="62" r="11" fill="#A6D426" stroke="#23201A" stroke-width="5"/>
+        <circle cx="140" cy="62" r="11" fill="#A6D426" stroke="#23201A" stroke-width="5"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- рваный край внизу hero -->
+  <svg class="torn" viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,34 L38,16 L82,30 L140,12 L205,28 L268,10 L330,26 L410,14 L478,30 L545,12 L615,27 L690,10 L762,28 L835,14 L905,30 L975,12 L1045,26 L1115,10 L1185,28 L1255,14 L1325,30 L1390,14 L1440,24 L1440,60 L0,60 Z" fill="#23201A"/></svg>
+</section>
+
+<!-- ================= БЕГУЩАЯ СТРОКА ================= -->
+<div class="bg-ink text-paper py-3.5 overflow-hidden -rotate-1 scale-[1.02] relative z-20 border-y-[3px] border-ink">
+  <div class="marquee-track font-display font-bold text-sm sm:text-base uppercase tracking-wider">
+    <span class="whitespace-nowrap pr-2">Стикерпаки ★ Иллюстрации ★ Ивенты ★ Монтаж ★ Кастом дек ★ Дизайн ★ Первые деньги ★ Без опыта ★ 14+ ★&nbsp;</span>
+    <span class="whitespace-nowrap pr-2">Стикерпаки ★ Иллюстрации ★ Ивенты ★ Монтаж ★ Кастом дек ★ Дизайн ★ Первые деньги ★ Без опыта ★ 14+ ★&nbsp;</span>
+  </div>
+</div>
+
+<!-- ================= КАК ЭТО РАБОТАЕТ ================= -->
+<section id="how" class="relative bg-ink text-paper pt-20 pb-24 overflow-hidden">
+  <div class="absolute inset-0 halftone-light opacity-40"></div>
+
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6">
+    <div class="flex flex-wrap items-end justify-between gap-6">
+      <div>
+        <span class="inline-block sticker bg-tang text-paper font-monoone text-[11px] uppercase px-3 py-1.5 rotate-2">инструкция по кайфу</span>
+        <h2 class="font-display font-black uppercase text-3xl sm:text-5xl mt-4">Как это<br>работает</h2>
+      </div>
+      <p class="font-hand text-2xl sm:text-3xl text-sun rotate-[-2deg] max-w-xs">4 шага — и ты уже с первым заказом →</p>
+    </div>
+
+    <div class="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-5">
+
+      <!-- Шаг 1 -->
+      <article class="card-sticker !bg-paper text-ink p-6 -rotate-1">
+        <div class="flex items-start justify-between">
+          <span class="w-14 h-14 flex items-center justify-center rounded-full bg-sun border-[3px] border-ink">
+            <svg viewBox="0 0 64 64" class="w-8 h-8" fill="none" stroke="#23201A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="13" width="50" height="38" rx="4" transform="rotate(-2 32 32)"/><circle cx="21" cy="29" r="6"/><path d="M13 43 c2-6 14-6 16 0"/><path d="M36 24 h15 M36 32 h11 M36 40 h13"/></svg>
+          </span>
+          <span class="font-monoone text-2xl text-tang">01</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-5 uppercase">Собери профиль</h3>
+        <p class="mt-2.5 text-sm leading-relaxed">Покажи работы или просто расскажи, что умеешь. Портфолио можно собрать прямо на платформе.</p>
+      </article>
+
+      <!-- Шаг 2 -->
+      <article class="card-sticker !bg-paper text-ink p-6 rotate-1 lg:translate-y-6">
+        <div class="flex items-start justify-between">
+          <span class="w-14 h-14 flex items-center justify-center rounded-full bg-neon border-[3px] border-ink">
+            <svg viewBox="0 0 64 64" class="w-8 h-8" fill="none" stroke="#23201A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="27" cy="27" r="16"/><path d="M39 39 L55 55"/><path d="M21 27 l4.5 4.5 L36 21"/></svg>
+          </span>
+          <span class="font-monoone text-2xl text-tang">02</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-5 uppercase">Выбери заказ</h3>
+        <p class="mt-2.5 text-sm leading-relaxed">Фильтруй по городу, деньгам и вайбу. Все заказы — от проверенных работодателей.</p>
+      </article>
+
+      <!-- Шаг 3 -->
+      <article class="card-sticker !bg-paper text-ink p-6 -rotate-1">
+        <div class="flex items-start justify-between">
+          <span class="w-14 h-14 flex items-center justify-center rounded-full bg-tang border-[3px] border-ink">
+            <svg viewBox="0 0 64 64" class="w-8 h-8" fill="none" stroke="#23201A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12 h44 v30 H30 l-11 10 v-10 h-9 z"/><path d="M35 18 L28 29 h7 L29 40" stroke-width="3"/></svg>
+          </span>
+          <span class="font-monoone text-2xl text-tang">03</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-5 uppercase">Договорись</h3>
+        <p class="mt-2.5 text-sm leading-relaxed">Общайся в чате и фиксируй условия. Если тебе 14–16 — родитель видит отклики.</p>
+      </article>
+
+      <!-- Шаг 4 -->
+      <article class="card-sticker !bg-paper text-ink p-6 rotate-1 lg:translate-y-6">
+        <div class="flex items-start justify-between">
+          <span class="w-14 h-14 flex items-center justify-center rounded-full bg-denim border-[3px] border-ink">
+            <svg viewBox="0 0 64 64" class="w-8 h-8"><circle cx="32" cy="32" r="21" fill="none" stroke="#F1E8D6" stroke-width="3.5"/><circle cx="32" cy="32" r="13" fill="none" stroke="#F1E8D6" stroke-width="2.5" stroke-dasharray="4 5"/><text x="32" y="39" text-anchor="middle" font-size="19" fill="#F1E8D6" font-family="Neucha, cursive">₽</text></svg>
+          </span>
+          <span class="font-monoone text-2xl text-tang">04</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-5 uppercase">Получи деньги</h3>
+        <p class="mt-2.5 text-sm leading-relaxed">Оплата на карту сразу после приёмки. Первый заработок — уже на этой неделе.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- рваный переход -->
+<div class="bg-ink"><svg class="torn" viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,34 L38,16 L82,30 L140,12 L205,28 L268,10 L330,26 L410,14 L478,30 L545,12 L615,27 L690,10 L762,28 L835,14 L905,30 L975,12 L1045,26 L1115,10 L1185,28 L1255,14 L1325,30 L1390,14 L1440,24 L1440,60 L0,60 Z" fill="#D7C9AC"/></svg></div>
+
+<!-- ================= ДОСКА ЗАКАЗОВ ================= -->
+<section id="jobs" class="relative bg-concrete pt-16 pb-24 overflow-hidden">
+  <div class="absolute inset-0 halftone opacity-50"></div>
+
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6">
+    <div class="text-center">
+      <span class="inline-block sticker bg-paper font-monoone text-[11px] uppercase px-3 py-1.5 -rotate-2">доска объявлений</span>
+      <h2 class="font-display font-black uppercase text-3xl sm:text-5xl mt-4">Свежие <span class="marker marker--green">заказы</span></h2>
+      <p class="font-hand text-2xl mt-3 -rotate-1">листай, как стикеры на скейтпарке ↓</p>
+    </div>
+
+    <!-- фильтры (декоративные чипы) -->
+    <div class="mt-8 flex flex-wrap justify-center gap-3 font-monoone text-[11px] sm:text-xs uppercase">
+      <button class="sticker bg-ink text-paper px-4 py-2 -rotate-1">Все</button>
+      <button class="sticker bg-paper px-4 py-2 rotate-1 hover:bg-sun transition-colors">Онлайн</button>
+      <button class="sticker bg-paper px-4 py-2 -rotate-1 hover:bg-sun transition-colors">Офлайн</button>
+      <button class="sticker bg-paper px-4 py-2 rotate-2 hover:bg-sun transition-colors">Творчество</button>
+      <button class="sticker bg-paper px-4 py-2 -rotate-2 hover:bg-sun transition-colors">Ивенты</button>
+    </div>
+
+    <!-- СЕТКА КАРТОЧЕК -->
+    <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-7">
+
+      <!-- карточка -->
+      <article class="card-sticker relative p-6 pt-9 -rotate-1">
+        <span class="tape -top-3 left-1/2 -translate-x-1/2 -rotate-3"></span>
+        <div class="flex gap-2 flex-wrap font-monoone text-[10px] uppercase">
+          <span class="border-2 border-ink px-2 py-0.5 bg-neon">дизайн</span>
+          <span class="border-2 border-ink px-2 py-0.5">онлайн</span>
+          <span class="border-2 border-ink px-2 py-0.5 bg-sun">14+</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-4 leading-snug">Стикерпак для скейт-шопа</h3>
+        <p class="text-sm mt-2 leading-relaxed">8–10 стикеров в фирменном стиле: граффити, болты, покрышки. Референсы дадим.</p>
+        <div class="mt-5 flex items-center justify-between">
+          <span class="sticker bg-sun font-display font-bold px-3 py-1.5 text-sm rotate-1">2 500 ₽</span>
+          <a href="#cta" class="font-monoone text-xs uppercase underline decoration-tang decoration-4 underline-offset-4 hover:text-tang">Откликнуться →</a>
+        </div>
+      </article>
+
+      <article class="card-sticker relative p-6 pt-9 rotate-1 lg:translate-y-4">
+        <span class="tape tape--green -top-3 left-1/2 -translate-x-1/2 rotate-2"></span>
+        <div class="flex gap-2 flex-wrap font-monoone text-[10px] uppercase">
+          <span class="border-2 border-ink px-2 py-0.5 bg-tang text-paper">иллюстрация</span>
+          <span class="border-2 border-ink px-2 py-0.5">онлайн</span>
+          <span class="border-2 border-ink px-2 py-0.5 bg-sun">14+</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-4 leading-snug">Обложка для школьного зина</h3>
+        <p class="text-sm mt-2 leading-relaxed">Тема выпуска — «город после уроков». Коллаж, маркер, любой хаос приветствуется.</p>
+        <div class="mt-5 flex items-center justify-between">
+          <span class="sticker bg-sun font-display font-bold px-3 py-1.5 text-sm -rotate-1">3 000 ₽</span>
+          <a href="#cta" class="font-monoone text-xs uppercase underline decoration-tang decoration-4 underline-offset-4 hover:text-tang">Откликнуться →</a>
+        </div>
+      </article>
+
+      <article class="card-sticker relative p-6 pt-9 -rotate-2">
+        <span class="tape -top-3 left-1/2 -translate-x-1/2 rotate-3"></span>
+        <div class="flex gap-2 flex-wrap font-monoone text-[10px] uppercase">
+          <span class="border-2 border-ink px-2 py-0.5 bg-denim text-paper">ивент</span>
+          <span class="border-2 border-ink px-2 py-0.5">Москва</span>
+          <span class="border-2 border-ink px-2 py-0.5 bg-sun">16+</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-4 leading-snug">Ассистент на скейт-джеме</h3>
+        <p class="text-sm mt-2 leading-relaxed">Помощь на площадке: раздача мерча, судейский стол, общее движение. Обед за счёт.</p>
+        <div class="mt-5 flex items-center justify-between">
+          <span class="sticker bg-sun font-display font-bold px-3 py-1.5 text-sm rotate-2">2 000 ₽</span>
+          <a href="#cta" class="font-monoone text-xs uppercase underline decoration-tang decoration-4 underline-offset-4 hover:text-tang">Откликнуться →</a>
+        </div>
+      </article>
+
+      <article class="card-sticker relative p-6 pt-9 rotate-2">
+        <span class="tape tape--green -top-3 left-1/2 -translate-x-1/2 -rotate-2"></span>
+        <div class="flex gap-2 flex-wrap font-monoone text-[10px] uppercase">
+          <span class="border-2 border-ink px-2 py-0.5 bg-neon">видео</span>
+          <span class="border-2 border-ink px-2 py-0.5">онлайн</span>
+          <span class="border-2 border-ink px-2 py-0.5 bg-sun">15+</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-4 leading-snug">Монтаж видео с грайнда</h3>
+        <p class="text-sm mt-2 leading-relaxed">Склеить 40 секунд экшена: титры, глитч, звук от нас. Исходники в облаке.</p>
+        <div class="mt-5 flex items-center justify-between">
+          <span class="sticker bg-sun font-display font-bold px-3 py-1.5 text-sm -rotate-2">4 000 ₽</span>
+          <a href="#cta" class="font-monoone text-xs uppercase underline decoration-tang decoration-4 underline-offset-4 hover:text-tang">Откликнуться →</a>
+        </div>
+      </article>
+
+      <article class="card-sticker relative p-6 pt-9 -rotate-1 lg:translate-y-4">
+        <span class="tape -top-3 left-1/2 -translate-x-1/2 -rotate-3"></span>
+        <div class="flex gap-2 flex-wrap font-monoone text-[10px] uppercase">
+          <span class="border-2 border-ink px-2 py-0.5 bg-tang text-paper">кастом</span>
+          <span class="border-2 border-ink px-2 py-0.5">Санкт-Петербург</span>
+          <span class="border-2 border-ink px-2 py-0.5 bg-sun">16+</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-4 leading-snug">Кастом деки маркером</h3>
+        <p class="text-sm mt-2 leading-relaxed">Расписать деку в стиле дудл-арт. Дека остаётся тебе + деньги сверху.</p>
+        <div class="mt-5 flex items-center justify-between">
+          <span class="sticker bg-sun font-display font-bold px-3 py-1.5 text-sm rotate-1">1 500 ₽</span>
+          <a href="#cta" class="font-monoone text-xs uppercase underline decoration-tang decoration-4 underline-offset-4 hover:text-tang">Откликнуться →</a>
+        </div>
+      </article>
+
+      <article class="card-sticker relative p-6 pt-9 rotate-1">
+        <span class="tape tape--green -top-3 left-1/2 -translate-x-1/2 rotate-2"></span>
+        <div class="flex gap-2 flex-wrap font-monoone text-[10px] uppercase">
+          <span class="border-2 border-ink px-2 py-0.5 bg-denim text-paper">офлайн</span>
+          <span class="border-2 border-ink px-2 py-0.5">Казань</span>
+          <span class="border-2 border-ink px-2 py-0.5 bg-sun">14+</span>
+        </div>
+        <h3 class="font-display font-bold text-lg mt-4 leading-snug">Расклейка афиш фестиваля</h3>
+        <p class="text-sm mt-2 leading-relaxed">Легальный постеринг по согласованным точкам. Маршрут и материалы выдаём.</p>
+        <div class="mt-5 flex items-center justify-between">
+          <span class="sticker bg-sun font-display font-bold px-3 py-1.5 text-sm -rotate-1">1 800 ₽</span>
+          <a href="#cta" class="font-monoone text-xs uppercase underline decoration-tang decoration-4 underline-offset-4 hover:text-tang">Откликнуться →</a>
+        </div>
+      </article>
+    </div>
+
+    <!-- БЕЗОПАСНОСТЬ -->
+    <div id="safety" class="mt-20">
+      <div class="card-sticker !bg-denim text-paper p-8 sm:p-10 rotate-1 relative overflow-hidden">
+        <div class="absolute inset-0 halftone-light opacity-30"></div>
+        <svg viewBox="0 0 60 100" class="absolute right-6 top-6 w-10 opacity-80 floaty" style="--r:10deg"><path d="M35 5 L10 55 L28 55 L20 95 L50 40 L30 40 Z" fill="#F4C32B" stroke="#23201A" stroke-width="3" stroke-linejoin="round"/></svg>
+        <div class="relative">
+          <span class="inline-block sticker bg-sun text-ink font-monoone text-[11px] uppercase px-3 py-1.5 -rotate-2">родителям тоже ок</span>
+          <h3 class="font-display font-black uppercase text-2xl sm:text-3xl mt-4">Безопасность — без вопросов</h3>
+          <div class="mt-6 grid sm:grid-cols-3 gap-5 text-sm">
+            <div class="border-[3px] border-paper/90 p-4 -rotate-1 bg-denimdeep"><p class="font-display font-bold uppercase mb-1.5">Проверенные заказчики</p><p class="text-paper/85">Каждый работодатель проходит верификацию до публикации заказа.</p></div>
+            <div class="border-[3px] border-paper/90 p-4 rotate-1 bg-denimdeep"><p class="font-display font-bold uppercase mb-1.5">Оплата через платформу</p><p class="text-paper/85">Деньги замораживаются на старте и приходят сразу после приёмки.</p></div>
+            <div class="border-[3px] border-paper/90 p-4 -rotate-1 bg-denimdeep"><p class="font-display font-bold uppercase mb-1.5">Контроль 14–16</p><p class="text-paper/85">Родитель подтверждает первые отклики и видит переписку.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA ДЛЯ РАБОТОДАТЕЛЕЙ ================= -->
+<section id="cta" class="relative bg-paper pt-4 pb-24">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6">
+    <div class="card-sticker !bg-sun p-8 sm:p-14 text-center relative -rotate-1 overflow-visible">
+      <span class="tape -top-3 left-10 -rotate-6"></span>
+      <span class="tape tape--green -top-3 right-10 rotate-6"></span>
+
+      <svg viewBox="0 0 100 100" class="absolute -left-6 -bottom-6 w-16 floaty hidden sm:block" style="--r:-12deg"><path d="M50 50 c10 -2 14 8 8 15 c-8 9 -24 4 -26 -8 c-3 -16 12 -28 28 -25 c20 4 28 24 20 42" fill="none" stroke="#E4601C" stroke-width="5" stroke-linecap="round"/></svg>
+
+      <p class="font-hand text-2xl sm:text-3xl -rotate-1">а если ты с другой стороны доски…</p>
+      <h2 class="font-display font-black uppercase text-3xl sm:text-5xl mt-3 leading-tight">Есть задача?<br>Найдём таланта за 24 часа</h2>
+      <p class="max-w-xl mx-auto mt-5 font-medium">Размести заказ — и получи отклики от молодых иллюстраторов, монтажёров и помощников на ивенты. Комиссия 0% на первый заказ.</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-4">
+        <a href="#" class="btn-sticker bg-ink text-paper font-display font-bold text-sm sm:text-base px-8 py-4 rotate-1 uppercase">Разместить заказ</a>
+        <a href="#jobs" class="btn-sticker bg-paper font-display font-bold text-sm sm:text-base px-8 py-4 -rotate-1 uppercase">Смотреть доску</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer class="bg-ink text-paper border-t-[3px] border-ink relative overflow-hidden">
+  <div class="absolute inset-0 halftone-light opacity-25"></div>
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 py-14">
+    <div class="grid md:grid-cols-3 gap-10 items-start">
+
+      <div>
+        <a href="#" class="inline-flex items-center gap-2 -rotate-2">
+          <span class="font-display font-black text-2xl bg-denim text-paper px-3 py-1 border-[3px] border-paper">ГРИНД</span>
+          <svg viewBox="0 0 40 40" class="w-6 h-6 text-sun" fill="currentColor"><path d="M20 2 L24.5 14.5 L38 15 L27 23 L30.5 36 L20 28.5 L9.5 36 L13 23 L2 15 L15.5 14.5 Z"/></svg>
+        </a>
+        <p class="mt-4 font-hand text-xl text-paper/80 max-w-xs -rotate-1">первая работа — как первый дроп: страшно, но ты справишься.</p>
+      </div>
+
+      <nav class="font-monoone text-xs uppercase flex flex-col gap-3.5 md:items-center">
+        <a href="#how" class="hover:text-sun transition-colors">Как это работает</a>
+        <a href="#jobs" class="hover:text-sun transition-colors">Доска заказов</a>
+        <a href="#safety" class="hover:text-sun transition-colors">Безопасность</a>
+        <a href="#cta" class="hover:text-sun transition-colors">Работодателям</a>
+      </nav>
+
+      <div class="md:justify-self-end">
+        <p class="font-monoone text-xs uppercase mb-4 text-paper/70">мы на связи</p>
+        <div class="flex gap-3">
+          <!-- Telegram -->
+          <a href="#" aria-label="Telegram" class="btn-sticker w-11 h-11 flex items-center justify-center bg-paper text-ink rounded-full rotate-2">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path d="M21.9 4.3 L18.8 19c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-.9.5l.3-4.6L18.5 6.7c.4-.3-.1-.5-.6-.2L7.2 13.2 2.7 11.8c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.4.7z"/></svg>
+          </a>
+          <!-- VK -->
+          <a href="#" aria-label="VK" class="btn-sticker w-11 h-11 flex items-center justify-center bg-paper text-ink rounded-full -rotate-2 font-display font-bold text-xs">VK</a>
+          <!-- YouTube -->
+          <a href="#" aria-label="YouTube" class="btn-sticker w-11 h-11 flex items-center justify-center bg-paper text-ink rounded-full rotate-1">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path d="M22.5 7.2s-.2-1.5-.9-2.1c-.8-.9-1.8-.9-2.2-.9C16.4 4 12 4 12 4s-4.4 0-7.4.2c-.4.1-1.4.1-2.2.9-.7.7-.9 2.1-.9 2.1S1.3 8.9 1.3 10.6v1.6c0 1.7.2 3.4.2 3.4s.2 1.5.9 2.1c.8.9 1.9.8 2.4.9 1.7.2 7.2.2 7.2.2s4.4 0 7.4-.2c.4-.1 1.4-.1 2.2-.9.7-.7.9-2.1.9-2.1s.2-1.7.2-3.4v-1.6c0-1.7-.2-3.4-.2-3.4zM9.9 14.9V8.8l6 3.1-6 3z"/></svg>
+          </a>
+          <!-- TikTok -->
+          <a href="#" aria-label="TikTok" class="btn-sticker w-11 h-11 flex items-center justify-center bg-paper text-ink rounded-full -rotate-1">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path d="M16.6 3c.4 2.1 1.8 3.5 3.9 3.7v3c-1.5 0-2.9-.5-3.9-1.2v5.9c0 3.9-2.6 6.1-5.7 6.1-3 0-5.4-2.3-5.4-5.3 0-3.1 2.6-5.4 5.9-5.2v3.1c-1.5-.3-2.9.7-2.9 2.1 0 1.3 1.1 2.3 2.4 2.3 1.5 0 2.7-1.1 2.7-3.2V3h3z"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-12 pt-6 border-t-2 border-paper/25 flex flex-wrap items-center justify-between gap-4 font-monoone text-[11px] uppercase text-paper/60">
+      <p>© 2026 ГРИНД. Сделано на скейтпарке.</p>
+      <p class="sticker bg-sun text-ink px-2.5 py-1 -rotate-2">14+</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const menuBtn = document.getElementById('menuBtn');
+  const mobileMenu = document.getElementById('mobileMenu');
+  menuBtn.addEventListener('click', () => mobileMenu.classList.toggle('hidden'));
+  document.querySelectorAll('.menu-link').forEach(l => l.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+</script>
+
+</body>
+</html>
